@@ -1,9 +1,6 @@
 import socket
 import threading
-import time
-import re
 import argparse
-from typing import Optional, List
 
 SERVER_IP = "127.0.0.1"   # מחשב אחד לפיתוח. בשני מחשבים: IP של השרת
 PORT = 10000
@@ -18,25 +15,9 @@ def recv_loop(sock: socket.socket):
                 print("\n[Disconnected by server]")
                 break
             print("\n" + data.decode("utf-8", errors="replace").strip())
-        except Exception:
+        except Exception as e:
+            print(f"\n[Error in recv_loop: {e}]")
             break
-
-
-def _pick_message_field(header: List[str]) -> Optional[str]:
-    """
-    Prefer 'message'. If not present, try common alternatives.
-    """
-    lowered = [h.strip().lower() for h in header]
-    candidates = ["message", "msg", "payload", "data", "text", "body"]
-    for c in candidates:
-        if c in lowered:
-            return header[lowered.index(c)]
-    return None
-
-
-# If you need to send messages programmatically, use the shorthand '<name>: <message>' or implement a separate script.
-
-
 
 
 def cli_main():
@@ -53,8 +34,8 @@ def cli_main():
         first = sock.recv(4096)
         if first:
             print(first.decode("utf-8", errors="replace").strip())
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"Warning: Could not receive initial message: {e}")
 
     # רישום שם
     sock.sendall(f"HELLO {name}\n".encode("utf-8"))
@@ -73,9 +54,6 @@ def cli_main():
         if not cmd:
             continue
 
-        # Shorthand: <name>: <message>
-        first_word = cmd.split(maxsplit=1)[0].upper()
-
         # Handle shorthand form
         if ":" in cmd and not cmd.startswith(":"):
             parts = cmd.split(":", 1)
@@ -87,6 +65,9 @@ def cli_main():
 
             # Establish logical chat peer on the server
             sock.sendall((f"CHAT_WITH {target}\n").encode("utf-8"))
+            # Wait for OK from server
+            reply = sock.recv(4096)
+            print("Server:", reply.decode("utf-8", errors="replace").strip())
             # If there is message text, send it to the peer
             if text:
                 # Avoid raw newlines in payload
